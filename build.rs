@@ -7,11 +7,11 @@ fn main() {
     slint_build::compile_with_config("ui/settings.slint", config)
         .expect("couldn't compile the settings window");
 
-    println!("cargo::rerun-if-changed=../TixClock.ico");
+    println!("cargo::rerun-if-changed=assets/icon.ico");
     println!("cargo::rerun-if-changed=app.manifest");
 
     winresource::WindowsResource::new()
-        .set_icon("../TixClock.ico")
+        .set_icon("assets/icon.ico")
         .set_manifest_file("app.manifest")
         .set("ProductName", "Modern TIX")
         // Shown as the app's name in Task Manager

@@ -1,6 +1,8 @@
 //! Modern TIX: a modern Windows take on the TIX LED clock.
 
 #![windows_subsystem = "windows"]
+// The exe is named the way people see it.
+#![allow(non_snake_case)]
 
 mod backdrop;
 mod canvas;
@@ -39,7 +41,7 @@ fn main() {
     }
 
     unsafe {
-        // The same names as the .NET app, so only one of the two runs at a time. They share a settings file
+        // The same names as version 1, so only one of the two runs at a time. They share a settings file
         // and would overwrite each other's changes.
         let _single = CreateMutexW(null(), 0, w!("Local\\ModernTIX.SingleInstance"));
         let already_running = GetLastError() == ERROR_ALREADY_EXISTS;

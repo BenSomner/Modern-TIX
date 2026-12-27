@@ -1,4 +1,7 @@
+# Finished releases are kept in target, so build in a folder of its own where 'cargo clean' can't delete them.
+[build]
+target-dir = "target/cargo"
+
 # Build the C runtime into the exe, so it runs without the Visual C++ redistributable.
-# Cargo only finds this file when it's run from the rust folder.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]

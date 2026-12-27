@@ -4,7 +4,7 @@
 use crate::settings::{LedShape, Rgb, Settings};
 use crate::tix_time::{BLOCK_COLUMNS, ROWS};
 
-// Sizes at 100%, matching the .NET app.
+// Sizes at 100%.
 const CELL: f64 = 18.0;
 const CELL_GAP: f64 = 4.0;
 const BLOCK_GAP: f64 = 14.0;
@@ -229,8 +229,8 @@ fn blur(mask: &[f32], size: usize, margin: usize) -> Vec<f32> {
     blurred
 }
 
-/// The .NET app's glow is deeper than the square itself, because WPF hands its glow effect linear-light
-/// colours that are then drawn as if they were ordinary ones. This does the same conversion to match it.
+/// The glow is a deeper shade than the square itself: its colour converted to linear light, but drawn as if
+/// it were an ordinary one. That's how version 1's glow came out, so this keeps the look the same.
 fn glow_colour(Rgb(r, g, b): Rgb) -> Rgb {
     let to_linear = |channel: u8| {
         let value = f32::from(channel) / 255.0;
@@ -278,7 +278,7 @@ mod tests {
     }
 
     #[test]
-    fn size_matches_the_dotnet_app() {
+    fn size_matches_version_1() {
         let mut settings = Settings::default();
         let normal = Renderer::new(&settings, 1.0);
         assert_eq!((normal.width, normal.height), (252, 90));

@@ -1,11 +1,15 @@
 [package]
 name = "modern-tix"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2024"
 description = "Modern TIX"
 authors = ["Ben Somner"]
 license = "MIT"
 publish = false
+
+[[bin]]
+name = "ModernTIX"
+path = "src/main.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

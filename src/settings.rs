@@ -1,4 +1,4 @@
-//! User preferences, kept in the same file and format as the .NET app so people can move between the two.
+//! User preferences, kept in the same file and format as version 1 so people keep theirs when they update.
 
 use std::path::{Path, PathBuf};
 use std::ptr::null;
@@ -105,7 +105,8 @@ impl Default for Settings {
             click_through: false,
             hide_when_full_screen: true,
             theme: ThemeChoice::System,
-            backdrop: BackdropChoice::Acrylic,
+            // Until Acrylic has been seen working on more PCs
+            backdrop: BackdropChoice::Solid,
             background_opacity: 1.0,
             night_dimming: false,
             night_start: "22:00".into(),
@@ -300,7 +301,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_a_file_written_by_the_dotnet_app() {
+    fn reads_a_file_written_by_version_1() {
         let settings = Settings::parse(
             r##"{
               "HourTensColour": "#FFB300", "OffColour": null, "UpdateIntervalSeconds": 1, "Use24Hour": true,
@@ -347,7 +348,7 @@ mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         std::fs::remove_dir_all(folder).unwrap();
         assert_eq!(Settings::parse(&text), Some(settings));
-        // The old on/off glow would override the slider in the .NET app if it were written out.
+        // The old on/off glow would override the slider if it were written out.
         assert!(!text.contains("\"Glow\""));
     }
 

@@ -25,15 +25,14 @@ but the count only changes with the time.
 
 ## Download
 
-Get the latest version from the [Releases page](../../releases/latest). There are two downloads:
-
-| Download | Size | Needs |
-|---|---|---|
-| `ModernTIX-<version>-win-x64-standalone.zip` | About 67 MB | Nothing; .NET is built in |
-| `ModernTIX-<version>-win-x64.zip` | Under 1 MB | The [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
+Get `ModernTIX-<version>-win-x64.zip` from the [Releases page](../../releases/latest). It's about 5 MB, and there's
+nothing else to install.
 
 Extract the zip anywhere and run `ModernTIX.exe`. Windows may show a SmartScreen warning because the app isn't
 code-signed; choose **More info → Run anyway**.
+
+**Updating from version 1:** exit the old clock from its tray icon first, then run the new one. It keeps your
+settings. If you use "Start with Windows", that moves to the new one too.
 
 ## Screenshots
 
@@ -54,15 +53,16 @@ code-signed; choose **More info → Run anyway**.
 - **Tray icon:** left-click shows or hides the clock; right-click for click-through, Settings and Exit.
 - **Settings** (tabs for Clock, Display, Appearance, Night, Behaviour and About): colours per block and for unlit
   squares, colour presets, brightness, LED glow strength (0–100%), square or round LEDs, smooth fades between
-  patterns, size, theme (Match Windows / Light / Dark), background (Acrylic / Mica on Windows 11 22H2+, otherwise
-  solid), background opacity (0% leaves just the LEDs floating), hover tooltip (with or without the date), start
-  with Windows.
+  patterns, size, theme (Match Windows / Light / Dark), background (Solid, or Acrylic / Mica on Windows 11 22H2+),
+  background opacity (0% leaves just the LEDs floating), hover tooltip (with or without the date), start with
+  Windows.
 - **Night dimming:** a lower brightness between two times, e.g. 22:00 to 07:00.
 - **Click-through:** the mouse passes through the clock to whatever is underneath. It's only in settings and the
   tray menu, never the clock's own menu, so it can always be turned off again.
 - **Full-screen apps:** the clock hides while a full-screen game, video or presentation is on its monitor.
 
-Switching between a Solid background and Acrylic/Mica restarts the clock, as they need different kinds of window.
+Acrylic and Mica need Windows' transparency effects, which aren't available in remote sessions and some virtual
+machines. The clock uses its solid background when they're off, and while click-through is on.
 
 ### Where settings are kept
 
@@ -74,22 +74,34 @@ folder can be copied to a USB stick or synced between PCs. Turn it on or off in 
 settings file for you. The folder has to be writable (not Program Files). "Start with Windows" still uses the
 registry on each PC.
 
+## What's new in version 2
+
+Version 2 is rebuilt from the ground up in Rust. It looks and works the same, but it's much lighter:
+
+| | Version 1 (.NET) | Version 2 (Rust) |
+|---|---|---|
+| Download | 67 MB, or 0.1 MB plus .NET 10 | About 5 MB |
+| Memory | 80 MB | 3 MB, plus about 10 MB while settings is open |
+| Opens in | About 1 second | Under 0.1 seconds |
+| CPU | 0.6% of one core | 0.06% |
+
+Measured on Windows 10 with the default settings. The version 1 source is still available
+[here](../../tree/7b25b0e).
+
 ## Building
 
-Needs the .NET 10 SDK.
-
-The small build, which needs the .NET 10 Desktop Runtime to run:
-
-```
-dotnet publish -c Release -o publish
-```
-
-The standalone build, a single exe with .NET built in (needs nuget.org as a package source, or add
-`--source https://api.nuget.org/v3/index.json`):
+Needs [Rust](https://rustup.rs), and Visual Studio or its Build Tools with the "Desktop development with C++"
+workload.
 
 ```
-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish-standalone
+cargo test
+cargo build --release
 ```
+
+The finished exe is `target\cargo\release\ModernTIX.exe`. The release build takes a few minutes the first time.
+
+To check how Acrylic and Mica are drawn on a version of Windows without them, set `MODERN_TIX_FORCE_BACKDROP=1` and
+run a debug build. There's nothing behind the squares, but the rest is the same.
 
 ## Planned features
 
@@ -97,6 +109,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 
 ## Credits
 
-The Rust version's settings window is made with [Slint](https://slint.dev), used under its Royalty-free licence.
+The settings window is made with [Slint](https://slint.dev), used under its Royalty-free licence. The other
+open-source packages are listed in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
 [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)

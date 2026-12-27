@@ -1,4 +1,7 @@
-# Build output
+# Builds and finished releases
+/target
+
+# Left over from building version 1, which used .NET
 bin/
 obj/
 publish/
@@ -13,5 +16,4 @@ publish-standalone/
 # A portable-mode settings file, if one ends up next to a build
 ModernTIX.settings.json
 TixClock.settings.json
-/target
 CLAUDE.md
