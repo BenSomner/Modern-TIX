@@ -1,7 +1,6 @@
 //! The clock's window: creating it, and passing what happens to it on to the clock.
 
 use std::cell::RefCell;
-use std::path::PathBuf;
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 
@@ -16,10 +15,10 @@ use windows_sys::core::w;
 use crate::clock::{Clock, FADE_TIMER, FULL_SCREEN_TIMER};
 use crate::settings::Settings;
 use crate::system::instance;
-use crate::{menu, tooltip};
+use crate::{link, menu, tooltip};
 
 const WM_REFRESH: u32 = WM_APP;
-pub const WM_TRAY: u32 = WM_APP + 1;
+pub const WM_TRAY: u32 = WM_APP + 1; // WM_APP + 2 is link::WM_RELOAD
 /// The tray icon chosen with the keyboard, which windows-sys doesn't define.
 const NIN_KEYSELECT: u32 = NIN_SELECT | 1;
 
@@ -42,14 +41,14 @@ pub fn with_clock(action: impl FnOnce(&mut Clock)) {
     });
 }
 
-pub fn open(settings: Settings, settings_path: PathBuf) {
+pub fn open(settings: Settings) {
     unsafe {
         TASKBAR_CREATED.get_or_init(|| RegisterWindowMessageW(w!("TaskbarCreated")));
         let class = WNDCLASSW {
             lpfnWndProc: Some(window_proc),
             hInstance: instance(),
             hCursor: LoadCursorW(null_mut(), IDC_ARROW),
-            lpszClassName: w!("ModernTixRust"),
+            lpszClassName: link::CLOCK_CLASS,
             ..std::mem::zeroed()
         };
         RegisterClassW(&class);
@@ -77,7 +76,7 @@ pub fn open(settings: Settings, settings_path: PathBuf) {
         );
         assert!(!window.is_null(), "couldn't create the clock's window");
 
-        CLOCK.set(Some(Clock::new(window, settings, settings_path)));
+        CLOCK.set(Some(Clock::new(window, settings)));
         with_clock(Clock::place);
         ShowWindow(window, SW_SHOWNOACTIVATE);
     }
@@ -100,6 +99,8 @@ unsafe extern "system" fn window_proc(
         // Only used with Acrylic or Mica, as Windows keeps its own copy of a transparent window.
         WM_PAINT => with_clock(|clock| clock.canvas.paint(window)),
         WM_ERASEBKGND => return 1,
+        // Always say the window is active, or Windows stops blurring behind it.
+        WM_NCACTIVATE => return unsafe { DefWindowProcW(window, message, 1, lparam) },
         WM_LBUTTONDOWN => {
             let mut locked = false;
             with_clock(|clock| locked = clock.settings.lock_position);
@@ -143,7 +144,12 @@ unsafe extern "system" fn window_proc(
             PostMessageW(window, WM_REFRESH, 0, 0);
             return DefWindowProcW(window, message, wparam, lparam);
         },
-        WM_REFRESH => with_clock(Clock::refresh),
+        WM_REFRESH => {
+            with_clock(Clock::refresh);
+            // It may have been the light or dark theme that changed, which the settings window follows too.
+            link::tell_settings_window(link::CHANGED);
+        }
+        link::WM_RELOAD => with_clock(Clock::reload),
         WM_DESTROY => unsafe { PostQuitMessage(0) },
         _ if Some(&message) == TASKBAR_CREATED.get() => with_clock(|clock| clock.tray.add()),
         _ => return unsafe { DefWindowProcW(window, message, wparam, lparam) },

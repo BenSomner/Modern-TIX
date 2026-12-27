@@ -13,8 +13,8 @@ const CELL_CORNER: f64 = 4.0;
 const WINDOW_CORNER: f64 = 8.0;
 const GLOW_RADIUS: f64 = 12.0;
 
-const DARK_BACKGROUND: Rgb = Rgb(0x20, 0x20, 0x20);
-const LIGHT_BACKGROUND: Rgb = Rgb(0xF3, 0xF3, 0xF3);
+pub const DARK_BACKGROUND: Rgb = Rgb(0x20, 0x20, 0x20);
+pub const LIGHT_BACKGROUND: Rgb = Rgb(0xF3, 0xF3, 0xF3);
 
 /// How lit each square is, from 0 to 1, by block.
 pub type Lit = [Vec<f32>; 4];

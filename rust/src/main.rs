@@ -6,9 +6,13 @@ mod backdrop;
 mod canvas;
 mod clock;
 mod full_screen;
+mod link;
 mod menu;
+mod presets;
 mod render;
 mod settings;
+mod settings_window;
+mod startup;
 mod system;
 mod tix_time;
 mod tooltip;
@@ -24,6 +28,16 @@ use windows_sys::Win32::UI::WindowsAndMessaging::*;
 use windows_sys::core::w;
 
 fn main() {
+    // Started by the clock to show its settings window.
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if arguments
+        .first()
+        .is_some_and(|first| first == link::SETTINGS_WINDOW_ARG)
+    {
+        settings_window::run(&arguments[1..]);
+        return;
+    }
+
     unsafe {
         // The same names as the .NET app, so only one of the two runs at a time. They share a settings file
         // and would overwrite each other's changes.
@@ -36,8 +50,8 @@ fn main() {
             return;
         }
 
-        let (settings, path) = settings::Settings::load();
-        window::open(settings, path);
+        startup::refresh_path();
+        window::open(settings::Settings::load().unwrap_or_default());
         run(show_event);
         window::close();
     }

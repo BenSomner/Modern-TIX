@@ -17,6 +17,8 @@ const LOCK: usize = 3;
 const CLICK_THROUGH: usize = 4;
 const SHOW_OR_HIDE: usize = 5;
 const EXIT: usize = 6;
+const SETTINGS: usize = 7;
+const ABOUT: usize = 8;
 const INTERVAL: usize = 1000;
 const ROTATE: usize = 2000;
 
@@ -90,8 +92,10 @@ pub fn show_for_clock(window: HWND) {
         menu.item(TOPMOST, w!("Always on top"), settings.always_on_top);
         menu.item(LOCK, w!("Lock position"), settings.lock_position);
         // Click-through is deliberately left out: once it's on, this menu can't be reached to undo it,
-        // so it's only offered in the tray menu.
+        // so it's only offered in settings and the tray menu.
         menu.separator();
+        menu.item(SETTINGS, w!("Settings…"), false);
+        menu.item(ABOUT, w!("About"), false);
         menu.item(SHOW_OR_HIDE, w!("Hide"), false);
         menu.item(EXIT, w!("Exit"), false);
     });
@@ -111,6 +115,8 @@ pub fn show_for_tray(window: HWND) {
         menu.item(TOPMOST, w!("Always on top"), settings.always_on_top);
         menu.item(CLICK_THROUGH, w!("Click-through"), settings.click_through);
         menu.separator();
+        menu.item(SETTINGS, w!("Settings…"), false);
+        menu.separator();
         menu.item(EXIT, w!("Exit"), false);
     });
     act(window, menu.choose(window));
@@ -123,6 +129,7 @@ fn act(window: HWND, chosen: usize) {
             DestroyWindow(window);
         },
         SHOW_OR_HIDE => with_clock(Clock::toggle_visibility),
+        SETTINGS | ABOUT => with_clock(|clock| clock.open_settings(chosen == ABOUT)),
         _ => with_clock(|clock| {
             clock.change(|settings| match chosen {
                 TWENTY_FOUR_HOUR => settings.use24_hour = !settings.use24_hour,

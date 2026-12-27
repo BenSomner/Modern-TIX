@@ -1,0 +1,628 @@
+// The settings window. Every control is linked to a property, and calls `edited` when someone changes it.
+
+import { AboutSlint, Button, CheckBox, ComboBox, Palette, ScrollView, Slider, TabWidget } from "std-widgets.slint";
+
+component Label inherits Text {
+    vertical-alignment: center;
+}
+
+component Hint inherits Text {
+    color: Palette.foreground;
+    opacity: 0.7;
+    font-size: 12px;
+    wrap: word-wrap;
+}
+
+component Heading inherits Text {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+component Card inherits Rectangle {
+    background: Palette.control-background;
+    // Softer than the usual border, which is nearly black in the light theme
+    border-color: Palette.foreground.with-alpha(12%);
+    border-width: 1px;
+    border-radius: 8px;
+
+    VerticalLayout {
+        padding: 16px;
+        spacing: 12px;
+
+        @children
+    }
+}
+
+component Page inherits ScrollView {
+    // Only ever scroll up and down
+    content-width: self.visible-width;
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        alignment: start;
+
+        @children
+    }
+}
+
+// A label with a drop-down list
+component Choice inherits HorizontalLayout {
+    in property <string> label;
+    in property <[string]> model;
+    in property <bool> enabled: true;
+    in-out property <int> current;
+    callback edited();
+
+    Label {
+        text: root.label;
+    }
+
+    ComboBox {
+        width: 200px;
+        accessible-label: root.label;
+        model: root.model;
+        enabled: root.enabled;
+        current-index <=> root.current;
+        selected => {
+            root.edited();
+        }
+    }
+}
+
+// A label with a slider and its value as a percentage
+component Level inherits HorizontalLayout {
+    in property <string> label;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in property <float> step: 0.05;
+    in property <bool> enabled: true;
+    in-out property <float> value;
+    callback edited();
+
+    spacing: 12px;
+
+    Label {
+        width: 130px;
+        text: root.label;
+    }
+
+    Slider {
+        accessible-label: root.label;
+        minimum: root.minimum;
+        maximum: root.maximum;
+        step: root.step;
+        enabled: root.enabled;
+        value <=> root.value;
+        changed => {
+            root.edited();
+        }
+    }
+
+    Label {
+        width: 44px;
+        horizontal-alignment: right;
+        text: Math.round(Math.round(root.value / root.step) * root.step * 100) + "%";
+    }
+}
+
+// A label with a button showing a colour
+component Swatch inherits HorizontalLayout {
+    in property <string> label;
+    in property <color> colour;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    Label {
+        text: root.label;
+    }
+
+    @children
+
+    VerticalLayout {
+        alignment: center;
+
+        Rectangle {
+            width: 64px;
+            height: 30px;
+            border-radius: 4px;
+            border-width: focus.has-focus ? 2px : 1px;
+            border-color: focus.has-focus ? Palette.foreground : Palette.foreground.with-alpha(20%);
+            background: Palette.control-background;
+            opacity: root.enabled ? 1 : 0.4;
+            accessible-role: button;
+            accessible-label: root.label + " colour";
+            accessible-enabled: root.enabled;
+            accessible-action-default => {
+                root.clicked();
+            }
+
+            Rectangle {
+                width: 48px;
+                height: 18px;
+                border-radius: 3px;
+                background: root.colour;
+            }
+
+            focus := FocusScope {
+                enabled: root.enabled;
+                key-pressed(event) => {
+                    if (event.text == " " || event.text == Key.Return) {
+                        root.clicked();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+
+            TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => {
+                    root.clicked();
+                }
+            }
+        }
+    }
+}
+
+export component SettingsWindow inherits Window {
+    title: "Modern TIX settings";
+    icon: @image-url("icon.png");
+    preferred-width: 560px;
+    preferred-height: 600px;
+    min-width: 480px;
+    min-height: 400px;
+    background: Palette.background;
+    default-font-family: "Segoe UI";
+    default-font-size: 14px;
+
+    in property <bool> dark;
+    in-out property <int> tab;
+
+    in-out property <bool> use-24-hour;
+    in-out property <int> interval;
+    in-out property <bool> show-tooltip;
+    in-out property <bool> show-date;
+
+    in-out property <float> scale: 1;
+    in-out property <int> rotation;
+    in-out property <float> brightness: 1;
+    in-out property <float> glow;
+    in-out property <int> shape;
+    in-out property <bool> smooth;
+
+    in-out property <int> theme;
+    in-out property <int> backdrop;
+    in property <bool> backdrop-available;
+    in property <string> backdrop-note;
+    in property <bool> solid-background;
+    in-out property <float> background-opacity;
+
+    in property <[string]> presets;
+    in-out property <int> preset;
+    in property <[color]> colours;
+    in property <color> off-colour;
+    in-out property <bool> off-matches-theme;
+
+    in property <[string]> times;
+    in-out property <bool> night;
+    in-out property <int> night-start;
+    in-out property <int> night-end;
+    in-out property <float> night-brightness;
+
+    in-out property <bool> keep-on-top;
+    in-out property <bool> lock-position;
+    in-out property <bool> click-through;
+    in-out property <bool> hide-full-screen;
+    in-out property <bool> start-with-windows;
+    in-out property <bool> portable;
+    in property <string> settings-path;
+    in property <string> problem;
+
+    in property <string> version;
+
+    callback edited();
+    callback tab-changed();
+    callback preset-chosen();
+    // 0 to 3 for the blocks, 4 for unlit squares
+    callback pick-colour(int);
+    callback off-matches-theme-edited();
+    callback reset-colours();
+    callback start-with-windows-edited();
+    callback portable-edited();
+    callback close-clicked();
+
+    function apply-scheme() {
+        Palette.color-scheme = root.dark ? ColorScheme.dark : ColorScheme.light;
+    }
+
+    // Without this Esc does nothing if whatever had the focus is now on a hidden tab
+    public function take-focus() {
+        keys.focus();
+    }
+
+    init => {
+        root.apply-scheme();
+    }
+    changed dark => {
+        root.apply-scheme();
+    }
+    changed tab => {
+        root.tab-changed();
+    }
+
+    forward-focus: keys;
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close-clicked();
+                return accept;
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            TabWidget {
+                vertical-stretch: 1;
+                current-index <=> root.tab;
+
+                Tab {
+                    title: "Clock";
+
+                    Page {
+                        Card {
+                            CheckBox {
+                                text: "24-hour time";
+                                checked <=> root.use-24-hour;
+                                toggled => { root.edited(); }
+                            }
+
+                            Choice {
+                                label: "Change the pattern";
+                                model: ["Every second", "Every 4 seconds", "Every minute"];
+                                current <=> root.interval;
+                                edited => { root.edited(); }
+                            }
+
+                            CheckBox {
+                                text: "Show the time when hovering over the clock";
+                                checked <=> root.show-tooltip;
+                                toggled => { root.edited(); }
+                            }
+
+                            HorizontalLayout {
+                                padding-left: 28px;
+
+                                CheckBox {
+                                    text: "Include the date";
+                                    enabled: root.show-tooltip;
+                                    checked <=> root.show-date;
+                                    toggled => { root.edited(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Tab {
+                    title: "Display";
+
+                    Page {
+                        Card {
+                            Level {
+                                label: "Size";
+                                minimum: 0.5;
+                                maximum: 3;
+                                step: 0.1;
+                                value <=> root.scale;
+                                edited => { root.edited(); }
+                            }
+
+                            Choice {
+                                label: "Rotation";
+                                model: ["Normal", "90° clockwise", "180°", "90° anticlockwise"];
+                                current <=> root.rotation;
+                                edited => { root.edited(); }
+                            }
+
+                            Level {
+                                label: "Brightness";
+                                minimum: 0.2;
+                                value <=> root.brightness;
+                                edited => { root.edited(); }
+                            }
+
+                            Level {
+                                label: "LED glow";
+                                value <=> root.glow;
+                                edited => { root.edited(); }
+                            }
+
+                            Choice {
+                                label: "LED shape";
+                                model: ["Square", "Round"];
+                                current <=> root.shape;
+                                edited => { root.edited(); }
+                            }
+
+                            CheckBox {
+                                text: "Fade smoothly between patterns";
+                                checked <=> root.smooth;
+                                toggled => { root.edited(); }
+                            }
+                        }
+                    }
+                }
+
+                Tab {
+                    title: "Appearance";
+
+                    Page {
+                        Heading {
+                            text: "Theme and background";
+                        }
+
+                        Card {
+                            Choice {
+                                label: "Theme";
+                                model: ["Match Windows", "Light", "Dark"];
+                                current <=> root.theme;
+                                edited => { root.edited(); }
+                            }
+
+                            Choice {
+                                label: "Background";
+                                model: ["Acrylic", "Mica", "Solid"];
+                                enabled: root.backdrop-available;
+                                current <=> root.backdrop;
+                                edited => { root.edited(); }
+                            }
+
+                            if root.backdrop-note != "": Hint {
+                                text: root.backdrop-note;
+                            }
+
+                            Level {
+                                label: "Background opacity";
+                                enabled: root.solid-background;
+                                value <=> root.background-opacity;
+                                edited => { root.edited(); }
+                            }
+
+                            Hint {
+                                text: "Applies to the solid background. At 0% only the LEDs float on your desktop.";
+                            }
+                        }
+
+                        Heading {
+                            text: "Colours";
+                        }
+
+                        Card {
+                            Choice {
+                                label: "Preset";
+                                model: root.presets;
+                                current <=> root.preset;
+                                edited => { root.preset-chosen(); }
+                            }
+
+                            for name[i] in ["Hour tens", "Hour units", "Minute tens", "Minute units"]: Swatch {
+                                label: name;
+                                colour: root.colours[i];
+                                clicked => { root.pick-colour(i); }
+                            }
+
+                            Swatch {
+                                label: "Unlit squares";
+                                colour: root.off-colour;
+                                enabled: !root.off-matches-theme;
+                                clicked => { root.pick-colour(4); }
+
+                                HorizontalLayout {
+                                    padding-right: 12px;
+
+                                    CheckBox {
+                                        text: "Match theme";
+                                        checked <=> root.off-matches-theme;
+                                        toggled => { root.off-matches-theme-edited(); }
+                                    }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: start;
+
+                                Button {
+                                    text: "Reset colours";
+                                    clicked => { root.reset-colours(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Tab {
+                    title: "Night";
+
+                    Page {
+                        Card {
+                            CheckBox {
+                                text: "Dim the clock at night";
+                                checked <=> root.night;
+                                toggled => { root.edited(); }
+                            }
+
+                            Choice {
+                                label: "From";
+                                model: root.times;
+                                enabled: root.night;
+                                current <=> root.night-start;
+                                edited => { root.edited(); }
+                            }
+
+                            Choice {
+                                label: "To";
+                                model: root.times;
+                                enabled: root.night;
+                                current <=> root.night-end;
+                                edited => { root.edited(); }
+                            }
+
+                            Level {
+                                label: "Night brightness";
+                                minimum: 0.05;
+                                enabled: root.night;
+                                value <=> root.night-brightness;
+                                edited => { root.edited(); }
+                            }
+                        }
+                    }
+                }
+
+                Tab {
+                    title: "Behaviour";
+
+                    Page {
+                        Card {
+                            CheckBox {
+                                text: "Always on top";
+                                checked <=> root.keep-on-top;
+                                toggled => { root.edited(); }
+                            }
+
+                            CheckBox {
+                                text: "Lock position";
+                                checked <=> root.lock-position;
+                                toggled => { root.edited(); }
+                            }
+
+                            CheckBox {
+                                text: "Click-through (the mouse passes through the clock)";
+                                checked <=> root.click-through;
+                                toggled => { root.edited(); }
+                            }
+
+                            Hint {
+                                text: "While this is on, use the tray icon to open settings or turn it off.";
+                            }
+
+                            CheckBox {
+                                text: "Hide while a full-screen app is in use";
+                                checked <=> root.hide-full-screen;
+                                toggled => { root.edited(); }
+                            }
+
+                            CheckBox {
+                                text: "Start with Windows";
+                                checked <=> root.start-with-windows;
+                                toggled => { root.start-with-windows-edited(); }
+                            }
+
+                            CheckBox {
+                                text: "Portable mode (keep settings next to the app)";
+                                checked <=> root.portable;
+                                toggled => { root.portable-edited(); }
+                            }
+
+                            Hint {
+                                text: "Settings are saved in\n" + root.settings-path;
+                            }
+
+                            if root.problem != "": Text {
+                                text: root.problem;
+                                color: root.dark ? #ff99a4 : #c42b1c;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                Tab {
+                    title: "About";
+
+                    Page {
+                        Card {
+                            HorizontalLayout {
+                                spacing: 14px;
+
+                                VerticalLayout {
+                                    alignment: start;
+
+                                    Image {
+                                        source: @image-url("icon.png");
+                                        width: 40px;
+                                        height: 40px;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 6px;
+
+                                    Heading {
+                                        text: "Modern TIX";
+                                    }
+
+                                    Hint {
+                                        text: "Version " + root.version;
+                                    }
+
+                                    Text {
+                                        text: "Created by Ben Somner";
+                                    }
+
+                                    Hint {
+                                        text: "Made with AI: the code was written by Claude Code, Anthropic's AI coding assistant, from Ben's ideas and feedback.";
+                                    }
+
+                                    Hint {
+                                        text: "Inspired by the original TIX LED clock by Cube Root Labs. Not affiliated with Cube Root Labs.";
+                                    }
+                                }
+                            }
+                        }
+
+                        // Slint's licence asks for this to be shown
+                        Card {
+                            AboutSlint { }
+                        }
+
+                        Heading {
+                            text: "Tips";
+                        }
+
+                        Card {
+                            Text {
+                                wrap: word-wrap;
+                                text: "Count the lit squares in each block to read the time: hour tens, hour units, minute tens, minute units.";
+                            }
+
+                            Text {
+                                wrap: word-wrap;
+                                text: "Drag the clock to move it, and Ctrl + scroll over it to resize it.";
+                            }
+
+                            Text {
+                                wrap: word-wrap;
+                                text: "Right-click the clock for quick options, or use the tray icon to show, hide or set up the clock.";
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                padding: 12px;
+                padding-right: 24px;
+                alignment: end;
+
+                Button {
+                    text: "Close";
+                    clicked => { root.close-clicked(); }
+                }
+            }
+        }
+    }
+}

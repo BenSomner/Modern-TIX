@@ -13,7 +13,7 @@ use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, 
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 use windows_sys::Win32::UI::HiDpi::GetDpiForWindow;
 use windows_sys::Win32::UI::WindowsAndMessaging::GetWindowRect;
-use windows_sys::core::w;
+use windows_sys::core::{PCWSTR, w};
 
 use crate::settings::ThemeChoice;
 
@@ -102,23 +102,31 @@ pub fn is_dark(theme: ThemeChoice) -> bool {
     match theme {
         ThemeChoice::Dark => true,
         ThemeChoice::Light => false,
-        ThemeChoice::System => {
-            let mut light: u32 = 1;
-            let mut size = size_of::<u32>() as u32;
-            unsafe {
-                RegGetValueW(
-                    HKEY_CURRENT_USER,
-                    w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
-                    w!("AppsUseLightTheme"),
-                    RRF_RT_REG_DWORD,
-                    null_mut(),
-                    (&raw mut light).cast(),
-                    &mut size,
-                );
-            }
-            light == 0
-        }
+        ThemeChoice::System => !personalisation(w!("AppsUseLightTheme")),
     }
+}
+
+/// Whether "Transparency effects" is on in Windows Settings.
+pub fn transparency_effects() -> bool {
+    personalisation(w!("EnableTransparency"))
+}
+
+/// One of the on/off choices from the Personalisation page in Windows Settings, which are on by default.
+fn personalisation(name: PCWSTR) -> bool {
+    let mut value: u32 = 1;
+    let mut size = size_of::<u32>() as u32;
+    unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            name,
+            RRF_RT_REG_DWORD,
+            null_mut(),
+            (&raw mut value).cast(),
+            &mut size,
+        );
+    }
+    value != 0
 }
 
 pub fn windows_build() -> u32 {

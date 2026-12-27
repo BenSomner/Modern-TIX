@@ -3,13 +3,10 @@
 A rebuild of Modern TIX in Rust, to make it one small exe with nothing to install. It shares its settings file with
 the .NET app, so people can move between the two. Only one of them runs at a time.
 
-**Works:** everything about the clock itself, saving settings (including portable mode), the tray icon, right-click
-menus in light and dark, the hover tooltip, click-through, hiding for full-screen apps, and Acrylic/Mica.
+**Works:** everything the .NET app does, including the settings window. That runs as a separate copy of the app, so
+the memory it needs is only used while it's open.
 
-**Not done yet:** the settings window, and the two switches that live in it: start with Windows, and turning portable
-mode on and off.
-
-**Not tested yet:** Windows 11, including how Acrylic and Mica look, and screens scaled above 100%.
+**Not tested yet:** how Acrylic and Mica look on Windows 11, and screens scaled above 100%.
 
 ## Measurements
 
@@ -17,11 +14,12 @@ Release build against the .NET 10 app, both at 100% size with the same settings,
 
 | | .NET 10 | Rust |
 |---|---|---|
-| Memory (as in Task Manager) | 79.5 MB | 2.8 MB |
+| Memory (as in Task Manager) | 79.5 MB | 3.0 MB, plus about 10 MB while settings is open |
 | CPU, default settings | 0.62% of one core | 0.06% |
-| CPU, fading every second | 10.1% of one core | 4.1% |
-| Launch to visible | 1,030 ms | 63 ms |
-| Exe | 72 MB standalone, or 0.4 MB plus the .NET runtime | 0.4 MB |
+| CPU, fading every second | 10.1% of one core | 4.5% |
+| Launch to visible | 1,030 ms | 64 ms |
+| Exe | 72 MB standalone, or 0.4 MB plus the .NET runtime | 9.2 MB |
+| Download | 67 MB standalone, or 0.1 MB plus the .NET runtime | 5.2 MB |
 
 ## Building
 
@@ -33,9 +31,17 @@ cargo test
 cargo build --release
 ```
 
+The release build takes a few minutes, as it squeezes Slint down as far as it can.
+
 If linking fails with `cannot open file 'libcmt.lib'`, the Visual Studio that Rust found doesn't have the desktop C++
 libraries. Either add the "Desktop development with C++" workload, or build from the "x64 Native Tools Command
 Prompt" of a version that does.
 
 To check the Acrylic/Mica window on a version of Windows without them, set `MODERN_TIX_FORCE_BACKDROP=1` and run a
 debug build. It draws the same way, but with nothing behind the squares.
+
+## Credits
+
+The Rust version's settings window is made with [Slint](https://slint.dev), used under its Royalty-free licence.
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)

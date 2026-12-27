@@ -1,6 +1,12 @@
-//! Adds the icon, version details and manifest to the exe.
+//! Compiles the settings window, and adds the icon, version details and manifest to the exe.
 
 fn main() {
+    let config = slint_build::CompilerConfiguration::new()
+        .with_style("fluent".into())
+        .embed_resources(slint_build::EmbedResourcesKind::EmbedFiles);
+    slint_build::compile_with_config("ui/settings.slint", config)
+        .expect("couldn't compile the settings window");
+
     println!("cargo::rerun-if-changed=../TixClock.ico");
     println!("cargo::rerun-if-changed=app.manifest");
 

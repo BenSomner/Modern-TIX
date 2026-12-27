@@ -1,6 +1,6 @@
 //! The clock itself: what it's showing, when it changes, and where it is.
 
-use std::path::PathBuf;
+use std::process::{Child, Command};
 use std::ptr::null;
 use std::time::{Duration, Instant};
 
@@ -15,7 +15,7 @@ use crate::system::*;
 use crate::tix_time::{self, BLOCK_COLUMNS, ROWS, Rng};
 use crate::tooltip::Tooltip;
 use crate::tray::TrayIcon;
-use crate::{backdrop, full_screen};
+use crate::{backdrop, full_screen, link};
 
 pub const TICK_TIMER: usize = 1;
 pub const FADE_TIMER: usize = 2;
@@ -27,7 +27,7 @@ pub struct Clock {
     pub tray: TrayIcon,
     pub canvas: Canvas,
     window: HWND,
-    settings_path: PathBuf,
+    settings_window: Option<Child>,
     tooltip: Tooltip,
     rng: Rng,
     renderer: Renderer,
@@ -46,14 +46,14 @@ pub struct Clock {
 }
 
 impl Clock {
-    pub fn new(window: HWND, settings: Settings, settings_path: PathBuf) -> Self {
+    pub fn new(window: HWND, settings: Settings) -> Self {
         let renderer = Renderer::new(&settings, settings.scale * monitor_scale(window));
         Self {
             tray: TrayIcon::new(window),
             tooltip: Tooltip::new(window),
             canvas: Canvas::new(renderer.width, renderer.height),
             window,
-            settings_path,
+            settings_window: None,
             rng: Rng::new(),
             renderer,
             dark: false,
@@ -167,9 +167,41 @@ impl Clock {
 
     /// Makes a change that was asked for, and saves it.
     pub fn change(&mut self, change: impl FnOnce(&mut Settings)) {
-        change(&mut self.settings);
+        self.settings = Settings::update(&self.settings, change);
         self.refresh();
         self.save_position();
+        link::tell_settings_window(link::CHANGED);
+    }
+
+    /// Picks up changes made in the settings window.
+    pub fn reload(&mut self) {
+        if let Some(settings) = Settings::load() {
+            self.settings = settings;
+            self.refresh();
+            self.save_position();
+        }
+    }
+
+    /// The settings window is a separate copy of the app, so the memory it needs is only used while it's open.
+    pub fn open_settings(&mut self, about: bool) {
+        if let Some(open) = &mut self.settings_window
+            && matches!(open.try_wait(), Ok(None))
+        {
+            unsafe { AllowSetForegroundWindow(open.id()) };
+            link::tell_settings_window(if about { link::SHOW_ABOUT } else { link::SHOW });
+            return;
+        }
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        let mut command = Command::new(exe);
+        command
+            .arg(link::SETTINGS_WINDOW_ARG)
+            .arg(std::process::id().to_string());
+        if about {
+            command.arg(link::ABOUT_ARG);
+        }
+        self.settings_window = command.spawn().ok();
     }
 
     /// Applies any change of settings, theme or monitor, staying centred where the clock was.
@@ -245,7 +277,10 @@ impl Clock {
 
     /// Switches between the transparent window and the Acrylic/Mica one, and turns click-through on or off.
     fn apply_window_type(&mut self) {
-        self.backdrop = backdrop::wanted(&self.settings);
+        let was_backdrop = std::mem::replace(&mut self.backdrop, backdrop::wanted(&self.settings));
+        if was_backdrop && !self.backdrop {
+            backdrop::remove(self.window);
+        }
         unsafe {
             let old = GetWindowLongW(self.window, GWL_EXSTYLE) as u32;
             let mut new = old & !(WS_EX_LAYERED | WS_EX_TRANSPARENT);
@@ -256,7 +291,13 @@ impl Clock {
                 new |= WS_EX_TRANSPARENT;
             }
             if new != old {
+                // Windows only takes in a change to a transparent window properly while it's hidden.
+                let visible = self.is_visible();
+                ShowWindow(self.window, SW_HIDE);
                 SetWindowLongW(self.window, GWL_EXSTYLE, new as i32);
+                if visible {
+                    ShowWindow(self.window, SW_SHOWNOACTIVATE);
+                }
             }
         }
         if self.backdrop {
@@ -281,9 +322,13 @@ impl Clock {
     pub fn save_position(&mut self) {
         let rect = window_rect(self.window);
         let scale = monitor_scale(self.window);
-        self.settings.left = Some(f64::from(rect.left) / scale);
-        self.settings.top = Some(f64::from(rect.top) / scale);
-        self.settings.save(&self.settings_path);
+        let left = Some(f64::from(rect.left) / scale);
+        let top = Some(f64::from(rect.top) / scale);
+        if (left, top) != (self.settings.left, self.settings.top) {
+            self.settings = Settings::update(&self.settings, |settings| {
+                (settings.left, settings.top) = (left, top);
+            });
+        }
     }
 
     pub fn is_visible(&self) -> bool {

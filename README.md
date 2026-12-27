@@ -94,3 +94,9 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ## Planned features
 
 - Multiple clocks for different time zones, each with an optional short time zone label (e.g. UTC, EST, JST).
+
+## Credits
+
+The Rust version's settings window is made with [Slint](https://slint.dev), used under its Royalty-free licence.
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
