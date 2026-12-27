@@ -91,11 +91,13 @@ impl Renderer {
     }
 
     /// Redraws the whole clock. Pixels are premultiplied BGRA, as Windows wants for a transparent window.
+    /// With a backdrop, the background is left clear for Windows to fill with Acrylic or Mica.
     pub fn draw(
         &self,
         pixels: &mut [u32],
         settings: &Settings,
         dark: bool,
+        backdrop: bool,
         brightness: f64,
         lit: &Lit,
     ) {
@@ -106,7 +108,11 @@ impl Renderer {
         };
         // Clicks fall through fully transparent pixels, so keep a trace of alpha at 0% opacity
         // to keep the whole clock draggable.
-        let opacity = settings.background_opacity.max(1.0 / 255.0) as f32;
+        let opacity = if backdrop {
+            0.0
+        } else {
+            settings.background_opacity.max(1.0 / 255.0) as f32
+        };
         for y in 0..self.height {
             for x in 0..self.width {
                 let pixel = &mut pixels[y * self.width + x];
@@ -293,7 +299,7 @@ mod tests {
                 };
                 let renderer = Renderer::new(&settings, f64::from(tenths) / 10.0);
                 let mut pixels = vec![0; renderer.width * renderer.height];
-                renderer.draw(&mut pixels, &settings, true, 1.0, &lit);
+                renderer.draw(&mut pixels, &settings, true, false, 1.0, &lit);
             }
         }
     }
@@ -321,7 +327,7 @@ mod tests {
         let mut lit = unlit();
         lit[0][0] = 1.0;
         let mut pixels = vec![0; renderer.width * renderer.height];
-        renderer.draw(&mut pixels, &settings, true, 1.0, &lit);
+        renderer.draw(&mut pixels, &settings, true, false, 1.0, &lit);
         assert_eq!(pixels[23 * renderer.width + 23], 0xFFE53935);
     }
 
@@ -333,7 +339,7 @@ mod tests {
         };
         let renderer = Renderer::new(&settings, 1.0);
         let mut pixels = vec![0; renderer.width * renderer.height];
-        renderer.draw(&mut pixels, &settings, true, 1.0, &unlit());
+        renderer.draw(&mut pixels, &settings, true, false, 1.0, &unlit());
         assert_eq!(pixels[45 * renderer.width + 5] >> 24, 1);
     }
 }

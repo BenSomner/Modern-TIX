@@ -1,21 +1,27 @@
-//! Reads the same settings file as the .NET app. The prototype never writes to it, so changes made from
-//! its menu last until it closes and can't affect the real app.
+//! User preferences, kept in the same file and format as the .NET app so people can move between the two.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub enum ThemeChoice {
     System,
     Light,
     Dark,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 pub enum LedShape {
     Square,
     Round,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+pub enum BackdropChoice {
+    Acrylic,
+    Mica,
+    Solid,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -23,8 +29,7 @@ pub struct Rgb(pub u8, pub u8, pub u8);
 
 const DEFAULT_COLOURS: [&str; 4] = ["#E53935", "#43A047", "#1E88E5", "#E53935"];
 
-/// The clock's share of the settings; anything else in the file is ignored.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "PascalCase", default)]
 pub struct Settings {
     pub hour_tens_colour: String,
@@ -41,17 +46,26 @@ pub struct Settings {
     pub rotation: i32,
     pub glow_strength: f64,
     /// Early builds stored the glow as on/off; "off" carries over as 0%.
+    #[serde(skip_serializing)]
     pub glow: Option<bool>,
     pub shape: LedShape,
     pub smooth_transitions: bool,
+    pub show_tooltip: bool,
+    pub show_date_in_tooltip: bool,
     pub always_on_top: bool,
     pub lock_position: bool,
+    pub click_through: bool,
+    pub hide_when_full_screen: bool,
     pub theme: ThemeChoice,
+    pub backdrop: BackdropChoice,
+    /// Opacity of the solid background; 0 leaves just the LEDs floating on the desktop.
     pub background_opacity: f64,
     pub night_dimming: bool,
     pub night_start: String,
     pub night_end: String,
     pub night_brightness: f64,
+    /// The settings window reopens on the tab used last.
+    pub settings_tab: i32,
     pub left: Option<f64>,
     pub top: Option<f64>,
 }
@@ -74,14 +88,20 @@ impl Default for Settings {
             glow: None,
             shape: LedShape::Square,
             smooth_transitions: false,
+            show_tooltip: true,
+            show_date_in_tooltip: true,
             always_on_top: true,
             lock_position: false,
+            click_through: false,
+            hide_when_full_screen: true,
             theme: ThemeChoice::System,
+            backdrop: BackdropChoice::Acrylic,
             background_opacity: 1.0,
             night_dimming: false,
             night_start: "22:00".into(),
             night_end: "07:00".into(),
             night_brightness: 0.35,
+            settings_tab: 0,
             left: None,
             top: None,
         }
@@ -90,30 +110,36 @@ impl Default for Settings {
 
 impl Settings {
     /// Loads the portable file next to the exe if there is one, otherwise the one in %APPDATA%.
-    pub fn load() -> Self {
+    /// Also returns the file's path, which is where changes are saved.
+    pub fn load() -> (Self, PathBuf) {
         let portable = std::env::current_exe()
-            .ok()
-            .map(|exe| exe.with_file_name("ModernTIX.settings.json"))
-            .filter(|path| path.exists());
-        let app_data = std::env::var_os("APPDATA").map(|folder| {
-            PathBuf::from(folder)
-                .join("ModernTIX")
-                .join("settings.json")
-        });
-
-        portable
-            .or(app_data)
-            .and_then(|path| std::fs::read_to_string(path).ok())
-            .map(|text| Self::parse(&text))
             .unwrap_or_default()
+            .with_file_name("ModernTIX.settings.json");
+        let path = match std::env::var_os("APPDATA") {
+            Some(folder) if !portable.exists() => PathBuf::from(folder)
+                .join("ModernTIX")
+                .join("settings.json"),
+            _ => portable,
+        };
+        let settings = std::fs::read_to_string(&path)
+            .map(|text| Self::parse(&text))
+            .unwrap_or_default();
+        (settings, path)
     }
 
+    /// Failing to save isn't worth interrupting anyone over; the next change will try again.
+    pub fn save(&self, path: &Path) {
+        if let (Some(folder), Ok(text)) = (path.parent(), serde_json::to_string_pretty(self)) {
+            let _ = std::fs::create_dir_all(folder).and_then(|()| std::fs::write(path, text));
+        }
+    }
     fn parse(text: &str) -> Self {
         let mut settings: Self =
             serde_json::from_str(text.trim_start_matches('\u{feff}')).unwrap_or_default();
         if settings.glow == Some(false) {
             settings.glow_strength = 0.0;
         }
+        settings.glow = None;
         settings.update_interval_seconds = settings.update_interval_seconds.clamp(1, 3600);
         settings.brightness = settings.brightness.clamp(0.2, 1.0);
         settings.night_brightness = settings.night_brightness.clamp(0.05, 1.0);
@@ -213,6 +239,27 @@ mod tests {
             (3.0, 270, 0.0)
         );
         assert_eq!(Settings::parse("not json").scale, 1.0);
+    }
+
+    #[test]
+    fn saving_and_loading_keeps_everything() {
+        let settings = Settings {
+            off_colour: Some("#123456".into()),
+            backdrop: BackdropChoice::Mica,
+            click_through: true,
+            hide_when_full_screen: false,
+            settings_tab: 4,
+            left: Some(-70.5),
+            ..Settings::default()
+        };
+        let folder = std::env::temp_dir().join(format!("modern-tix-test-{}", std::process::id()));
+        let path = folder.join("new folder").join("settings.json");
+        settings.save(&path);
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::remove_dir_all(folder).unwrap();
+        assert_eq!(Settings::parse(&text), settings);
+        // The old on/off glow would override the slider in the .NET app if it were written out.
+        assert!(!text.contains("\"Glow\""));
     }
 
     #[test]
